@@ -116,3 +116,12 @@ test("human handoff suppresses new automatic responses; STOP persists",async()=>
  assert.equal(f.c.state,"menu");
  assert.equal(f.sends,3);
 });
+test("menu resumes automation after a human handoff",async()=>{
+ const f=fixture(async()=>"wamid.test");
+ await processInbound(f.c.phone,"m1","5",f.deps);
+ assert.equal(f.c.human_handoff,true);
+ await processInbound(f.c.phone,"m2","MENU",f.deps);
+ assert.equal(f.c.human_handoff,false);
+ await processInbound(f.c.phone,"m3","1",f.deps);
+ assert.equal(f.c.state,"artwork");
+});
