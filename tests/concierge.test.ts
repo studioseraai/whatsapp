@@ -8,13 +8,13 @@ import {publishedEntry,type Conversation,type Staged,type Claimed} from "../src/
 
 test("menu and options",()=>{
  assert.match(MENU,/Explore Artworks/);
- for(const [n,s] of [["1","artwork"],["2","artist"],["3","viewing"],["4","events"],["5","human"]])
+ for(const [n,s] of [["1","artwork"],["2","viewing"],["3","events"],["4","human"]])
   assert.equal(respond(n).state,s);
 });
 test("viewing stays pending, never a confirmed booking",()=>{
  const r=respond("Friday 5pm","viewing");
  assert.equal(r.request,"private_viewing");
- assert.match(r.reply,/not a confirmed booking/);
+ assert.match(r.reply,/confirm availability/);
 });
 test("human handoff, unsubscribe and explicit opt in",()=>{
  assert.equal(respond("MENU","human").state,"menu");
@@ -81,7 +81,7 @@ function fixture(send:(phone:string,body:string,attempt:number)=>Promise<string|
 }
 test("viewing request recorded once and duplicate inbound does not resend",async()=>{
  const f=fixture(async()=>null);
- assert.equal(await processInbound(f.c.phone,"m1","3",f.deps),"sent");
+ assert.equal(await processInbound(f.c.phone,"m1","2",f.deps),"sent");
  assert.equal(await processInbound(f.c.phone,"m2","Saturday, 3 guests",f.deps),"sent");
  assert.deepEqual(f.requests,["private_viewing"]);
  assert.equal(await processInbound(f.c.phone,"m2","Saturday, 3 guests",f.deps),"duplicate");
@@ -90,8 +90,8 @@ test("viewing request recorded once and duplicate inbound does not resend",async
 });
 test("rate-limit retries same outbound job, not a second request",async()=>{
  const f=fixture(async(_p,_b,attempt)=>{if(attempt===1)throw new MetaSendError(429);return "wamid.123";});
- assert.equal(await processInbound(f.c.phone,"m1","5",f.deps),"queued_for_retry");
- assert.equal(await processInbound(f.c.phone,"m1","5",f.deps),"sent");
+ assert.equal(await processInbound(f.c.phone,"m1","4",f.deps),"queued_for_retry");
+ assert.equal(await processInbound(f.c.phone,"m1","4",f.deps),"sent");
  assert.deepEqual(f.requests,["human_handoff"]);
  assert.equal(f.sends,2);
  assert.equal(f.inbox.get("m1")?.status,"sent");
@@ -105,7 +105,7 @@ test("ambiguous delivery moves to review instead of double-send",async()=>{
 });
 test("human handoff suppresses new automatic responses; STOP persists",async()=>{
  const f=fixture(async()=>null);
- assert.equal(await processInbound(f.c.phone,"m1","5",f.deps),"sent");
+ assert.equal(await processInbound(f.c.phone,"m1","4",f.deps),"sent");
  assert.equal(f.c.human_handoff,true);
  assert.equal(await processInbound(f.c.phone,"m2","Need advice",f.deps),"suppressed");
  assert.equal(f.sends,1);
@@ -118,10 +118,25 @@ test("human handoff suppresses new automatic responses; STOP persists",async()=>
 });
 test("menu resumes automation after a human handoff",async()=>{
  const f=fixture(async()=>"wamid.test");
- await processInbound(f.c.phone,"m1","5",f.deps);
+ await processInbound(f.c.phone,"m1","4",f.deps);
  assert.equal(f.c.human_handoff,true);
  await processInbound(f.c.phone,"m2","MENU",f.deps);
  assert.equal(f.c.human_handoff,false);
  await processInbound(f.c.phone,"m3","1",f.deps);
  assert.equal(f.c.state,"artwork");
+});
+test("four option menu and exhibition follow-ups",()=>{
+ assert.match(MENU,/Book a Private Viewing/);
+ assert.doesNotMatch(MENU,/Meet Our Artists/);
+ assert.match(respond("1").reply,/studioseraai.com/);
+ assert.match(respond("2").reply,/preferred date/);
+ assert.match(respond("a","events").reply,/exhibitions/);
+ assert.equal(respond("b","events").request,"human_handoff");
+ assert.match(respond("c","events").reply,/Karachi/);
+ assert.equal(respond("[image received]","artwork").request,"human_handoff");
+});
+test("artwork ID creates a staff follow-up",()=>{
+ const r=respond("SS-1259","artwork");
+ assert.equal(r.request,"human_handoff");
+ assert.equal(r.handoff,true);
 });

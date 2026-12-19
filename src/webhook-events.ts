@@ -1,4 +1,4 @@
-export type IncomingMessage={id?:string;from?:string;text?:{body?:string};button?:{text?:string};interactive?:{button_reply?:{id?:string};list_reply?:{id?:string}}};
+export type IncomingMessage={type?:string;id?:string;from?:string;text?:{body?:string};button?:{text?:string};interactive?:{button_reply?:{id?:string};list_reply?:{id?:string}}};
 type ChangeValue={messaging_product?:string;metadata?:{phone_number_id?:string};messages?:IncomingMessage[];statuses?:Array<{id?:string;status?:string}>};
 export type WebhookPayload={object?:string;entry?:Array<{changes?:Array<{field?:string;value?:ChangeValue}>}>};
 export function extractWebhookEvents(payload:WebhookPayload,phoneId:string){
