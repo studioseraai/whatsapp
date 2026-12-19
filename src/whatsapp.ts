@@ -10,14 +10,16 @@ export class MetaSendError extends Error{
 }
 export async function sendText(to:string,body:string):Promise<string|null>{
  const token=process.env.WHATSAPP_ACCESS_TOKEN,id=process.env.WHATSAPP_PHONE_NUMBER_ID;
- if(!token||!id)throw Error("Meta credentials missing");
+ if(!token||!id||!/^\d+$/.test(id)||!/^\d{6,18}$/.test(to))throw Error("Invalid Meta configuration or recipient");
  const v=process.env.WHATSAPP_GRAPH_API_VERSION||"v23.0";
  if(!/^v\d+\.\d+$/.test(v))throw Error("Invalid API version");
  const r=await fetch("https://graph.facebook.com/"+v+"/"+encodeURIComponent(id)+"/messages",{
-  method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  method:"POST",signal:AbortSignal.timeout(10000),headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
   body:JSON.stringify({messaging_product:"whatsapp",to,type:"text",text:{body:body.slice(0,4000),preview_url:false}})
  });
  if(!r.ok)throw new MetaSendError(r.status);
  const result=await r.json() as {messages?:Array<{id?:string}>};
- return result.messages?.[0]?.id||null;
+ const messageId=result.messages?.[0]?.id;
+ if(!messageId)throw Error("Meta send was not confirmed");
+ return messageId;
 }
