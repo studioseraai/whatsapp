@@ -41,7 +41,7 @@ export async function claimOutbound(id:string):Promise<Claimed|null>{
 }
 export async function finishOutbound(id:string,status:"sent"|"retry"|"needs_review"|"failed",error?:string,providerId?:string|null){
  const change:Record<string,unknown>={delivery_status:status,delivery_error:error?.slice(0,150)||null};
- if(status==="sent"){change.delivered_at=new Date().toISOString();if(providerId)change.provider_message_id=providerId;}
+ if(status==="sent"&&providerId)change.provider_message_id=providerId;
  await db("seraai_whatsapp_messages","PATCH","?id=eq."+encodeURIComponent(id)+"&delivery_status=eq.sending",change,"return=minimal");
 }
 
@@ -77,4 +77,13 @@ export async function checkDatabase(){
 
 export async function purgeExpired():Promise<{messages_removed:number;resolved_requests_removed:number}>{
  return await db<{messages_removed:number;resolved_requests_removed:number}>("rpc/seraai_whatsapp_purge_expired","POST","",{});
+}
+
+export async function recordDeliveryStatus(id:string,status:string){
+ if(!id||!["delivered","read","failed"].includes(status))return;
+ const filter="?direction=eq.outbound&provider_message_id=eq."+encodeURIComponent(id)+"&delivery_status=eq.sent";
+ const patch=status==="failed"
+  ?{delivery_status:"failed",delivery_error:"Meta reported a delivery failure."}
+  :{delivered_at:new Date().toISOString()};
+ await db("seraai_whatsapp_messages","PATCH",filter,patch,"return=minimal");
 }
