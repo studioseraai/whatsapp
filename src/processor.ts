@@ -39,7 +39,7 @@ export async function processInbound(phone:string,providerId:string,input:string
   staged=await deps.stageInbound({
    p_phone:phone,p_provider_message_id:providerId,p_body:input,p_reply:reply,
    p_expected_state:c.state,p_expected_handoff:c.human_handoff,
-   p_state:r.state,p_handoff:"handoff" in r&&typeof r.handoff==="boolean"?r.handoff:c.human_handoff,
+   p_state:r.state,p_handoff:"handoff" in r&&typeof r.handoff==="boolean"?r.handoff:r.state==="human",
    p_request_type:"request" in r?r.request||null:null,
    p_request_details:"details" in r?r.details||input:null
   });
