@@ -29,7 +29,7 @@ export async function POST(req:NextRequest){
  if(incoming.length>50)return new Response("Too many messages",{status:413});
  let retry=false;let review=false;
  for(const m of incoming){
-  const input=m.text?.body||m.button?.text||m.interactive?.button_reply?.id||m.interactive?.list_reply?.id;
+  const input=m.text?.body||m.button?.text||m.interactive?.button_reply?.id||m.interactive?.list_reply?.id||(m.type==="image"?"[image received]":undefined);
   if(!m.id||!m.from||!input||!/^\d{6,18}$/.test(m.from)||m.id.length>256)continue;
   try{
    const outcome=await processInbound(m.from,m.id,input.slice(0,1000),{
