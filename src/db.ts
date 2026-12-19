@@ -87,3 +87,8 @@ export async function recordDeliveryStatus(id:string,status:string){
   :{delivered_at:new Date().toISOString()};
  await db("seraai_whatsapp_messages","PATCH",filter,patch,"return=minimal");
 }
+
+export async function automationEnabled(){
+ const rows=await db<{enabled:boolean}[]>("seraai_whatsapp_automation_settings","GET","?singleton=eq.true&select=enabled");
+ return rows[0]?.enabled===true;
+}
